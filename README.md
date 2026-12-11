@@ -1,31 +1,26 @@
-# LangCore Live2D Studio — Official 3-in-1 Package Template
+# 伊登 (Idunn) — LangCore Live2D Studio 角色包
 
-Official GitHub Template Repository for hosting **Full Live2D Characters**, **Custom Accessories**, **Declarative Plugins**, and **Sandboxed Widget Plugins** for [LangCore Live2D Studio](https://github.com/Misakago/langcore-live2d-studio) — 100% client-side, zero backend uploads.
+基于 `nb3-live2d-studio` 流程制作的 **49 部件原生透明 RGBA Live2D 角色包**（森之羽翼精灵 · 伊登），适配 LangCore Live2D Studio 去中心化 GitHub 仓库加载方案。
 
-## Try it live
+![Idunn Preview](./preview.png)
 
-Open this link to auto-load this template repository (remote 47-layer Live2D character + GitHub Octocat headband + declarative Cyber Vibes plugin + Pomodoro Buddy sandbox plugin):
+## 一键在线试玩
+
+将本仓库设为公开后，直接访问：
 
 ```text
-https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=Misakago/langcore-live2d-package-template
+https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=3106852682-stack/idunn-live2d-pack
 ```
 
-## What's Inside
+## 目录说明
 
-1. **`langcore.json` (Schema v1)**: Unified package manifest declaring characters, accessories, and plugins.
-2. **Full Live2D Character (`characters/octocat-langcore/`)**: Complete `pack.json` + `rig.json` + 47 transparent PNG layers loaded remotely via jsDelivr / GitHub Raw.
-3. **Custom Accessory (`assets/octocat-headband.png`)**: 512×320 transparent RGBA GitHub Octocat headband anchored to `head`.
-4. **Tier 1 Declarative Plugin (`plugins/cyber-vibes/plugin.json`)**: Zero-code custom expressions, looping keyframe motion, and stage gradient themes.
-5. **Tier 2 Sandboxed Plugin (`plugins/pomodoro-buddy/index.html`)**: Interactive Pomodoro widget running inside `<iframe sandbox="allow-scripts">` with strict CSP (`default-src 'none'`) and explicit user permission approval.
+- `langcore.json`：去中心化扩展包入口清单（Schema v1）
+- `characters/idunn/pack.json`：角色元数据与五语本地化（`zh-CN` / `zh-TW` / `en` / `ja` / `ko`）
+- `characters/idunn/rig.json`：Schema v2 49 部件绑定与物理配置
+- `characters/idunn/parts/*.png`：49 张原生透明 RGBA 部件图
+- `characters/idunn/avatar.png`：256×256 角色胶囊头像
+- `characters/idunn/LICENSE.md`：CC BY-NC-ND 4.0 资产许可声明
 
-## How to Create Your Own Repository
+## License
 
-1. Click **"Use this template"** on GitHub to create a **public** repository.
-2. Edit `langcore.json` and replace/add your own character rig, transparent PNG accessories, or plugins.
-3. Share your live link:
-   `https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=<your-username>/<your-repo>`
-   *(Tip: pin a release tag like `@v1.0.0` for immutable CDN caching!)*
-
-## Disclaimer / 免责声明
-
-Third-party GitHub repositories are hosted and maintained by their respective authors. LangCore Live2D Studio does not host, review, or assume responsibility for third-party characters, accessories, or plugins. Sandboxed script plugins are never executed automatically and require explicit user approval.
+角色立绘与分层美术资产遵循 **CC BY-NC-ND 4.0**，详见 `characters/idunn/LICENSE.md`。
