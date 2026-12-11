@@ -16,6 +16,18 @@
     "bangsShadow": {
       "alpha": 0.14,
       "offsetY": 8
+    },
+    "eyeGaze": {
+      "irisX": 3.4,
+      "irisUpY": 1.6,
+      "irisDownY": 2.0,
+      "pupilX": 3.4,
+      "pupilUpY": 1.6,
+      "pupilDownY": 2.0,
+      "highlightMainX": 3.8,
+      "highlightMainY": 1.8,
+      "highlightSubX": 3.2,
+      "highlightSubY": 1.5
     }
   },
   "license": "CC-BY-NC-ND-4.0",
