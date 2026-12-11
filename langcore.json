@@ -1,13 +1,7 @@
 {
   "schema": 1,
-  "name": {
-    "zh-CN": "伊登 Live2D 角色包",
-    "zh-TW": "伊登 Live2D 角色包",
-    "en": "Idunn Live2D Character Pack",
-    "ja": "イドゥン Live2D キャラクターパック",
-    "ko": "이둔 Live2D 캐릭터 팩"
-  },
-  "description": "Standalone 49-part native RGBA Live2D character pack for Idunn (伊登) — Forest Winged Fairy for LangCore Live2D Studio.",
+  "name": "Idunn (伊登) Live2D Character Pack",
+  "description": "100% pure Nano Banana 3 49-part Live2D character pack for Idunn (伊登), green-haired winged forest fairy.",
   "author": "3106852682-stack",
   "license": "CC-BY-NC-ND-4.0",
   "characters": [
