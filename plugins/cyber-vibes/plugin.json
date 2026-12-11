@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "name": {
+    "zh-CN": "赛博氛围包（表情 / 动作 / 背景）",
+    "en": "Cyber Vibes (Expressions / Motions / Themes)"
+  },
+  "description": "Declarative zero-code plugin with custom expressions, looping sway motion, and cyber stage gradients.",
+  "expressions": [
+    {
+      "id": "code-focus",
+      "icon": "💻",
+      "label": {
+        "zh-CN": "写代码专注",
+        "en": "Code Focus"
+      },
+      "params": {
+        "ParamAngleX": -6,
+        "ParamAngleY": -4,
+        "ParamBrowLY": -0.2,
+        "ParamBrowRY": -0.2,
+        "ParamMouthForm": 0.2,
+        "ParamCatEarGlow": 0.85
+      }
+    },
+    {
+      "id": "starry-cheer",
+      "icon": "🌟",
+      "label": {
+        "zh-CN": "星光打气",
+        "en": "Starry Cheer"
+      },
+      "params": {
+        "ParamEyeStarry": 1,
+        "ParamEyeLSmile": 0.85,
+        "ParamEyeRSmile": 0.85,
+        "ParamMouthOpenY": 0.45,
+        "ParamMouthForm": 1,
+        "ParamCheek": 0.7,
+        "ParamCatEarGlow": 1
+      }
+    }
+  ],
+  "motions": [
+    {
+      "id": "happy-sway",
+      "icon": "🎵",
+      "label": {
+        "zh-CN": "开心摇摆",
+        "en": "Happy Sway"
+      },
+      "loop": true,
+      "keyframes": [
+        { "t": 0.0, "params": { "ParamAngleZ": -8, "ParamBodyAngleZ": -4, "ParamMouthForm": 0.8 }, "ease": "easeInOut" },
+        { "t": 0.8, "params": { "ParamAngleZ": 8, "ParamBodyAngleZ": 4, "ParamMouthForm": 0.9 }, "ease": "easeInOut" },
+        { "t": 1.6, "params": { "ParamAngleZ": -8, "ParamBodyAngleZ": -4, "ParamMouthForm": 0.8 }, "ease": "easeInOut" }
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "cyber-night",
+      "label": {
+        "zh-CN": "深蓝星夜",
+        "en": "Cyber Night"
+      },
+      "backgroundCss": "radial-gradient(circle at 50% 35%, #1e3a8a 0%, #0f172a 55%, #020617 100%)",
+      "accent": "#3B82F6"
+    },
+    {
+      "id": "aurora-sky",
+      "label": {
+        "zh-CN": "极光晴空",
+        "en": "Aurora Sky"
+      },
+      "backgroundCss": "linear-gradient(135deg, #e0f2fe 0%, #dbeafe 45%, #ede9fe 100%)",
+      "accent": "#6366F1"
+    }
+  ]
+}

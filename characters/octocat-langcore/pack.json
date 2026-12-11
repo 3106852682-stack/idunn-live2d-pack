@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "octocat-langcore",
+  "order": 100,
+  "accent": "#2E7EF7",
+  "assetBase": ".",
+  "rig": "rig.json",
+  "avatar": {
+    "candidates": ["parts/cat_ear_L.png", "parts/face_base.png"],
+    "badgeStyle": "icon"
+  },
+  "render": {
+    "bangsShadow": {
+      "alpha": 0.2,
+      "offsetY": 11
+    }
+  },
+  "license": "CC-BY-NC-ND-4.0",
+  "i18n": {
+    "zh-CN": {
+      "name": "语核酱 (GitHub 远程)",
+      "studioTitle": "语核酱 Remote Studio",
+      "tagline": "47 层全量远程加载示例角色",
+      "featureHint": "从 GitHub 仓库直接加载的全量 47 层 Live2D 角色",
+      "keywords": "github remote octocat 远程角色"
+    },
+    "en": {
+      "name": "LangCore (GitHub)",
+      "studioTitle": "LangCore Remote Studio",
+      "tagline": "47-layer full remote GitHub rig example",
+      "featureHint": "Loaded 100% remotely from a GitHub repository",
+      "keywords": "github remote octocat character"
+    }
+  }
+}

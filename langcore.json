@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "name": {
+    "zh-CN": "语核酱全能扩展模板包",
+    "zh-TW": "語核醬全能擴充範本包",
+    "en": "LangCore 3-in-1 Package Template",
+    "ja": "語核ちゃん 3-in-1 パッケージテンプレート",
+    "ko": "랑코어 3-in-1 패키지 템플릿"
+  },
+  "description": "Official 3-in-1 GitHub template repository for LangCore Live2D Studio: Full Live2D Character + Custom Accessory + Declarative Plugin + Sandboxed Widget Plugin.",
+  "author": "Misakago",
+  "license": "CC-BY-NC-ND-4.0",
+  "characters": [
+    {
+      "id": "octocat-langcore",
+      "pack": "characters/octocat-langcore/pack.json"
+    }
+  ],
+  "accessories": [
+    {
+      "id": "octocat-headband",
+      "name": {
+        "zh-CN": "章鱼猫头饰（GitHub）",
+        "zh-TW": "章魚貓頭飾（GitHub）",
+        "en": "GitHub Octocat Headband",
+        "ja": "Octocat カチューシャ",
+        "ko": "Octocat 머리띠"
+      },
+      "file": "assets/octocat-headband.png",
+      "anchor": "head",
+      "x": 0,
+      "y": 0.15,
+      "scale": 1.25
+    }
+  ],
+  "plugins": [
+    {
+      "id": "cyber-vibes",
+      "kind": "declarative",
+      "name": {
+        "zh-CN": "赛博氛围包（表情 / 动作 / 背景）",
+        "en": "Cyber Vibes (Expressions / Motions / Themes)"
+      },
+      "description": "Zero-code declarative plugin adding custom expressions, looping sway motion, and cyber stage themes.",
+      "entry": "plugins/cyber-vibes/plugin.json"
+    },
+    {
+      "id": "pomodoro-buddy",
+      "kind": "sandbox",
+      "name": {
+        "zh-CN": "专注番茄钟挂件",
+        "en": "Pomodoro Focus Buddy"
+      },
+      "description": "Sandboxed iframe widget that switches the character to Focused during sprints and celebrates on break.",
+      "entry": "plugins/pomodoro-buddy/index.html",
+      "ui": {
+        "mode": "widget",
+        "width": 276,
+        "height": 176
+      },
+      "permissions": [
+        "expressions:trigger",
+        "timeline:play",
+        "ui:widget",
+        "storage:scoped"
+      ]
+    }
+  ]
+}
