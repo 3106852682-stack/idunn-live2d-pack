@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "idunn",
-  "order": 100,
+  "order": 2,
   "accent": "#4EA864",
   "assetBase": ".",
   "rig": "rig.json",
@@ -16,6 +16,18 @@
     "bangsShadow": {
       "alpha": 0.14,
       "offsetY": 8
+    },
+    "eyeGaze": {
+      "irisX": 3.2,
+      "irisUpY": 1.4,
+      "irisDownY": 1.6,
+      "pupilX": 3.6,
+      "pupilUpY": 1.6,
+      "pupilDownY": 1.8,
+      "highlightMainX": 2.0,
+      "highlightMainY": 1.0,
+      "highlightSubX": 2.4,
+      "highlightSubY": 1.2
     }
   },
   "license": "CC-BY-NC-ND-4.0",
