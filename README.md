@@ -1,10 +1,10 @@
-# Idunn (伊登) Live2D Character Pack v3.0
+# Idunn (伊登) Live2D Character Pack v3.1
 
 Zero-deploy character package for [`Misakago/langcore-live2d-studio`](https://github.com/Misakago/langcore-live2d-studio).
 
 ## Specs
 - **Parts**: 48 native RGBA parts (`schema: 2`, 11 hardware Stencil `clipBy` masks)
-- **Hybrid Upgrade**: Preserves the seamless 48-part body, wings, braids, hair, and petal skirt base, upgraded with all 18 refined native-resolution eye layers (soft warm-brown lashes, translucent pale yellow-green jelly iris, starry sparkle & happy closed eyes) and gentle `eyeGaze` bounds.
+- **v3.1 Upgrade**: Seamless 48-part body/wings/braids/skirt base + 1.18× larger, brighter, translucent pale yellow-green jelly eyes extracted directly from 2× NB3 master sheets (soft warm-brown lashes, zero dark shadow band).
 
 ## Preview URL
 Push to a public GitHub repo `<owner>/<repo>` and open:
