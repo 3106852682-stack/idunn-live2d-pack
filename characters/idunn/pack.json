@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "idunn",
-  "order": 2,
+  "order": 100,
   "accent": "#5E9E6E",
   "assetBase": ".",
   "rig": "rig.json",
@@ -21,6 +21,9 @@
       "irisX": 2.8,
       "irisUpY": 1.6,
       "irisDownY": 1.8,
+      "pupilX": 3.2,
+      "pupilUpY": 1.8,
+      "pupilDownY": 2.0,
       "highlightMainX": 3.4,
       "highlightMainY": 2.0,
       "highlightSubX": 2.2,
@@ -32,36 +35,36 @@
     "zh-CN": {
       "name": "伊登",
       "studioTitle": "伊登 Studio",
-      "tagline": "森系花翼精灵 · 48 件 NB3 原生精模（单层融合眼眸）",
-      "featureHint": "NB3 原生单层融合虹膜瞳孔、眼眶严格蒙版裁切、淡金羽翼、双长麻花辫与花瓣裙摆物理联动",
+      "tagline": "森系花翼精灵 · 47 件 NB3 原生透明分层精模",
+      "featureHint": "原生柔和黄绿眼瞳、淡金羽翼、双长麻花辫与花瓣裙摆物理联动",
       "keywords": "伊登 换伊登 idunn 精灵 羽翼 翅膀 绿发 玫瑰 麻花辫 fairy elf wings 换角色 switch character"
     },
     "zh-TW": {
       "name": "伊登",
       "studioTitle": "伊登 Studio",
-      "tagline": "森系花翼精靈 · 48 件 NB3 原生精模（單層融合眼眸）",
-      "featureHint": "NB3 原生單層融合虹膜瞳孔、眼眶嚴格蒙版裁切、淡金羽翼、雙長麻花辮與花瓣裙擺物理聯動",
+      "tagline": "森系花翼精靈 · 47 件 NB3 原生透明分層精模",
+      "featureHint": "原生柔和黃綠眼瞳、淡金羽翼、雙長麻花辮與花瓣裙擺物理聯動",
       "keywords": "伊登 換伊登 idunn 精靈 羽翼 翅膀 綠髮 玫瑰 麻花辮 fairy elf wings 換角色 switch character"
     },
     "en": {
       "name": "Idunn",
       "studioTitle": "Idunn Studio",
-      "tagline": "Forest Winged Fairy · 48 NB3 Native Parts (Unified Iris)",
-      "featureHint": "NB3 unified single-layer iris/pupil with strict sclera clipping, golden fairy wings, twin rose braids & petal skirt physics",
+      "tagline": "Forest Winged Fairy · 47 NB3 Native RGBA Parts",
+      "featureHint": "Gentle pale yellow-green jelly eyes, golden fairy wings, twin rose braids & petal skirt physics",
       "keywords": "idunn fairy elf green hair wings braids roses clover petals switch character"
     },
     "ja": {
       "name": "イドゥン",
       "studioTitle": "イドゥン Studio",
-      "tagline": "森の翼精霊 · 48パーツ NB3 ネイティブ精細モデル（一体型瞳）",
-      "featureHint": "NB3一体型虹彩・瞳孔、白目マスク厳密クリッピング、金の羽根・三つ編み・花びらスカートの物理連動",
+      "tagline": "森の翼精霊 · 47パーツ NB3 ネイティブ透過精細モデル",
+      "featureHint": "柔らかな黄緑の瞳・金の羽根・三つ編み・花びらスカートの物理連動",
       "keywords": "イドゥン idunn 精霊 妖精 翼 緑髪 バラ 三つ編み キャラ切替"
     },
     "ko": {
       "name": "이둔",
       "studioTitle": "이둔 Studio",
-      "tagline": "숲의 날개 요정 · 48파츠 NB3 네이티브 정밀 모델 (일체형 눈동자)",
-      "featureHint": "NB3 일체형 홍채·동공, 공막 마스크 정밀 클리핑, 금빛 날개·장미 양갈래 땋은 머리·꽃잎 치마 물리 연동",
+      "tagline": "숲의 날개 요정 · 47파츠 NB3 네이티브 투명 정밀 모델",
+      "featureHint": "부드러운 연두빛 눈동자, 금빛 날개·장미 양갈래 땋은 머리·꽃잎 치마 물리 연동",
       "keywords": "이둔 idunn 요정 정령 날개 초록머리 장미 땋은머리 캐릭터 전환"
     }
   }

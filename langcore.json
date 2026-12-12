@@ -1,14 +1,8 @@
 {
   "schema": 1,
-  "name": {
-    "zh-CN": "伊登角色包",
-    "en": "Idunn Character Pack"
-  },
-  "description": "《奶块》伊登（Idunn）独立 Live2D 角色扩展包（v2.0.0：保留第一版原生温柔眼型，启用 11 组 WebGL clipBy 蒙版、单层虹膜、温和眼神追踪幅度）",
-  "author": "3106852682-stack",
-  "license": "CC-BY-NC-ND-4.0",
   "characters": [
     {
+      "id": "idunn",
       "pack": "characters/idunn/pack.json"
     }
   ]
