@@ -1,15 +1,18 @@
 {
   "schema": 1,
-  "name": "Idunn (伊登) Live2D Character Pack",
-  "description": "Refined v1.2 49-part Live2D character pack for Idunn (伊登) with clean NB3 roses, bangs, brows, lashes, and calibrated eye gaze.",
+  "name": {
+    "zh-CN": "伊登 Idunn Live2D 角色包",
+    "zh-TW": "伊登 Idunn Live2D 角色包",
+    "en": "Idunn Live2D Character Pack",
+    "ja": "イドゥン Live2D キャラクターパック",
+    "ko": "이둔 Live2D 캐릭터 팩"
+  },
+  "description": "森系花翼精灵伊登 50 部件精模（独立瞳孔视差、淡金羽翼与花瓣裙摆物理联动）",
   "author": "3106852682-stack",
   "license": "CC-BY-NC-ND-4.0",
   "characters": [
     {
-      "id": "idunn",
       "pack": "characters/idunn/pack.json"
     }
-  ],
-  "accessories": [],
-  "plugins": []
+  ]
 }
