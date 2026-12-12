@@ -1,13 +1,10 @@
 {
   "schema": 1,
   "name": {
-    "zh-CN": "伊登 Idunn Live2D 角色包",
-    "zh-TW": "伊登 Idunn Live2D 角色包",
-    "en": "Idunn Live2D Character Pack",
-    "ja": "イドゥン Live2D キャラクターパック",
-    "ko": "이둔 Live2D 캐릭터 팩"
+    "zh-CN": "伊登角色包",
+    "en": "Idunn Character Pack"
   },
-  "description": "森系花翼精灵伊登 50 部件精模（独立瞳孔视差、淡金羽翼与花瓣裙摆物理联动）",
+  "description": "《奶块》伊登（Idunn）独立 Live2D 角色扩展包（v2.0.0：保留第一版原生温柔眼型，启用 11 组 WebGL clipBy 蒙版、单层虹膜、温和眼神追踪幅度）",
   "author": "3106852682-stack",
   "license": "CC-BY-NC-ND-4.0",
   "characters": [
