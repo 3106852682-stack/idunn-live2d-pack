@@ -1,9 +1,8 @@
 {
   "schema": 1,
+  "name": "Idunn (伊登) Live2D Pack",
+  "version": "3.2.0",
   "characters": [
-    {
-      "id": "idunn",
-      "pack": "characters/idunn/pack.json"
-    }
+    "characters/idunn/pack.json"
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "modelName": "伊登 Idunn · 48 Parts (Seamless Body + Larger Luminous Eyes)",
-  "version": "3.1.0-hybrid-larger-luminous-eyes",
+  "modelName": "伊登 Idunn · 48 Parts (Exact Original Eyes · Slightly Larger)",
+  "version": "3.2.0",
   "canvasWidth": 864,
   "canvasHeight": 1152,
   "headPivot": [
@@ -444,17 +444,17 @@
       "group": "face",
       "zIndex": 18,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "parts/eye_R_sclera.png",
       "bounds": {
         "x": 390,
-        "y": 180,
+        "y": 179,
         "w": 34,
-        "h": 20
+        "h": 22
       },
       "visible": true,
       "opacity": 1
@@ -466,17 +466,17 @@
       "group": "face",
       "zIndex": 19,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "parts/eye_L_sclera.png",
       "bounds": {
-        "x": 441,
-        "y": 180,
-        "w": 33,
-        "h": 20
+        "x": 440,
+        "y": 179,
+        "w": 35,
+        "h": 22
       },
       "visible": true,
       "opacity": 1
@@ -488,8 +488,8 @@
       "group": "face",
       "zIndex": 20,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 6,
@@ -498,7 +498,7 @@
         "x": 396,
         "y": 179,
         "w": 23,
-        "h": 22
+        "h": 23
       },
       "visible": true,
       "opacity": 1,
@@ -511,8 +511,8 @@
       "group": "face",
       "zIndex": 21,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 6,
@@ -520,8 +520,8 @@
       "bounds": {
         "x": 445,
         "y": 179,
-        "w": 23,
-        "h": 22
+        "w": 24,
+        "h": 23
       },
       "visible": true,
       "opacity": 1,
@@ -534,17 +534,17 @@
       "group": "face",
       "zIndex": 24,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "parts/eye_R_highlight_sub.png",
       "bounds": {
-        "x": 404,
-        "y": 190,
-        "w": 13,
-        "h": 11
+        "x": 405,
+        "y": 189,
+        "w": 14,
+        "h": 10
       },
       "visible": true,
       "opacity": 1,
@@ -557,17 +557,17 @@
       "group": "face",
       "zIndex": 25,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "parts/eye_L_highlight_sub.png",
       "bounds": {
-        "x": 453,
-        "y": 190,
-        "w": 15,
-        "h": 11
+        "x": 454,
+        "y": 189,
+        "w": 14,
+        "h": 10
       },
       "visible": true,
       "opacity": 1,
@@ -580,17 +580,17 @@
       "group": "face",
       "zIndex": 26,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "parts/eye_R_highlight_main.png",
       "bounds": {
-        "x": 396,
-        "y": 184,
-        "w": 14,
-        "h": 10
+        "x": 398,
+        "y": 186,
+        "w": 8,
+        "h": 7
       },
       "visible": true,
       "opacity": 1,
@@ -603,17 +603,17 @@
       "group": "face",
       "zIndex": 27,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "parts/eye_L_highlight_main.png",
       "bounds": {
-        "x": 445,
-        "y": 184,
-        "w": 15,
-        "h": 10
+        "x": 448,
+        "y": 185,
+        "w": 8,
+        "h": 7
       },
       "visible": true,
       "opacity": 1,
@@ -672,17 +672,17 @@
       "group": "face",
       "zIndex": 30,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "parts/eye_R_lashes_lower.png",
       "bounds": {
-        "x": 397,
+        "x": 393,
         "y": 193,
-        "w": 21,
-        "h": 7
+        "w": 25,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -694,17 +694,17 @@
       "group": "face",
       "zIndex": 31,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "parts/eye_L_lashes_lower.png",
       "bounds": {
-        "x": 448,
+        "x": 446,
         "y": 193,
-        "w": 22,
-        "h": 7
+        "w": 25,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -716,16 +716,16 @@
       "group": "face",
       "zIndex": 32,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "parts/eye_R_lashes_upper.png",
       "bounds": {
-        "x": 389,
+        "x": 385,
         "y": 177,
-        "w": 35,
+        "w": 38,
         "h": 17
       },
       "visible": true,
@@ -738,16 +738,16 @@
       "group": "face",
       "zIndex": 33,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "parts/eye_L_lashes_upper.png",
       "bounds": {
-        "x": 442,
+        "x": 441,
         "y": 177,
-        "w": 35,
+        "w": 38,
         "h": 17
       },
       "visible": true,
@@ -760,15 +760,15 @@
       "group": "face",
       "zIndex": 34,
       "pivot": [
-        407.0,
-        189.5
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "parts/eye_R_crease.png",
       "bounds": {
-        "x": 393,
-        "y": 172,
+        "x": 392,
+        "y": 173,
         "w": 30,
         "h": 10
       },
@@ -782,16 +782,16 @@
       "group": "face",
       "zIndex": 35,
       "pivot": [
-        457.0,
-        189.5
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "parts/eye_L_crease.png",
       "bounds": {
-        "x": 443,
-        "y": 172,
-        "w": 23,
+        "x": 442,
+        "y": 173,
+        "w": 30,
         "h": 10
       },
       "visible": true,
