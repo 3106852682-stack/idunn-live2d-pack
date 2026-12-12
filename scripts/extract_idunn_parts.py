@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 """
-Deterministic 49-part Nano Banana 3 Live2D extractor for the Idunn character pack.
-Includes:
-- Independent separated eye_R_pupil / eye_L_pupil with cleanly inpainted radial iris
-  so gaze parallax & liquid Eye Jelly physics never show ghosting or glued pupils.
-- Connected-component stray-pixel ("边角料") scrubbing on every single part.
-- Unbroken eyelid creases, continuous brows (for 透眉), solid upper teeth,
-  crown hair inpainted behind headdress_roses, and single-component twin braids.
+Deterministic 50-part Nano Banana 3 Live2D extractor for the Idunn character pack (v1.2.0).
+Fixes all live Studio runtime artifacts observed in WebGL rendering:
+1. All 50 parts use opacity=1 in rig.json (matching official langcore & dafeiyu packs)
+   so expression crossfades and mouth/eye weights work cleanly.
+2. Dedicated blush_R / blush_L parts (instead of single 'blush') so WebGLRenderer disables
+   double-stacked shader cheekBlush on face_base.
+3. Razor-clean anime eye_R_closed / eye_L_closed lash curves (zero grey smudge underneath)
+   and higher/softer eye_R_crease / eye_L_crease (y=177.5) so the +11px closeAmt shift
+   never drops a grey ghost arc below the winking eye.
+4. Tightly aligned 5-layer mouth (mouth_closed, mouth_pout, mouth_cavity, mouth_teeth,
+   mouth_tongue, mouth_lip_open) where mouth_lip_open is a delicate outer lip contour
+   sharing the exact bounding box of mouth_cavity (zero dark-red corner blobs or drift).
+5. Pure pink rose cluster on headdress_roses (no stray gold hair beads) and bead-free
+   smooth sage-green crown hair inpainted behind headdress_roses on hair_bangs.
+6. Independent separated eye_R_pupil / eye_L_pupil with silky luminous radial iris.
+7. Connected-component stray-pixel ("边角料") scrubbing on every single part.
 """
 import json
 import os
@@ -86,27 +95,31 @@ def keep_top_components(arr, max_components=1, min_area=1, alpha_thresh=8):
         keep_ids.add(comp_sizes[0][1])
 
     keep_sub = np.isin(labels, list(keep_ids))
-    # Dilate keep_sub by 1px so soft anti-aliased edge pixels (alpha 1..8) attached to kept components stay smooth
     keep_dilated = (
         np.array(Image.fromarray((keep_sub.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(3))) > 127
     )
     full_keep = np.zeros((h, w), dtype=bool)
     full_keep[y0:y1, x0:x1] = keep_dilated
     out[~full_keep, 3] = 0.0
-    # Zero out ultra-faint dust (alpha < 4) everywhere
     out[out[:, :, 3] < 4.0, 3] = 0.0
     return out
 
 
-def save_cropped_part(arr, part_id):
-    a = np.clip(np.round(arr[:, :, 3]), 0, 255).astype(np.uint8)
-    ys, xs = np.where(a > 3)
-    if len(xs) == 0:
-        raise RuntimeError(f'Part {part_id} is completely empty!')
-    x0 = max(0, int(xs.min()) - PAD)
-    y0 = max(0, int(ys.min()) - PAD)
-    x1 = min(W, int(xs.max()) + 1 + PAD)
-    y1 = min(H, int(ys.max()) + 1 + PAD)
+def save_cropped_part(arr, part_id, fixed_bounds=None):
+    if fixed_bounds is not None:
+        x0 = fixed_bounds['x']
+        y0 = fixed_bounds['y']
+        x1 = x0 + fixed_bounds['w']
+        y1 = y0 + fixed_bounds['h']
+    else:
+        a = np.clip(np.round(arr[:, :, 3]), 0, 255).astype(np.uint8)
+        ys, xs = np.where(a > 3)
+        if len(xs) == 0:
+            raise RuntimeError(f'Part {part_id} is completely empty!')
+        x0 = max(0, int(xs.min()) - PAD)
+        y0 = max(0, int(ys.min()) - PAD)
+        x1 = min(W, int(xs.max()) + 1 + PAD)
+        y1 = min(H, int(ys.max()) + 1 + PAD)
     crop = np.clip(np.round(arr[y0:y1, x0:x1]), 0, 255).astype(np.uint8)
     out_path = os.path.join(PARTS_DIR, f'{part_id}.png')
     Image.fromarray(crop, 'RGBA').save(out_path, 'PNG')
@@ -126,44 +139,44 @@ def alpha_over(dst, src):
 
 
 def draw_smooth_arc(layer, pts, width, color_rgba, taper=True):
-    """Draw a smooth anti-aliased anime stroke along polyline pts on a 4x supersampled patch."""
+    """Draw a smooth anti-aliased anime stroke along polyline/Bezier pts on a 4x supersampled patch."""
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
-    x0 = max(0, int(min(xs)) - 8)
-    y0 = max(0, int(min(ys)) - 8)
-    x1 = min(W, int(max(xs)) + 9)
-    y1 = min(H, int(max(ys)) + 9)
+    x0 = max(0, int(min(xs)) - 10)
+    y0 = max(0, int(min(ys)) - 10)
+    x1 = min(W, int(max(xs)) + 11)
+    y1 = min(H, int(max(ys)) + 11)
     pw, ph = x1 - x0, y1 - y0
     ss = 4
     yy, xx = np.mgrid[0 : ph * ss, 0 : pw * ss].astype(np.float32)
     gx = x0 + xx / ss
     gy = y0 + yy / ss
 
-    # Sample dense points along Catmull/quadratic curve
     pts_arr = np.array(pts, dtype=np.float32)
-    ts = np.linspace(0.0, 1.0, 80)
-    # Piecewise quadratic Bezier if 3 points, else polyline interpolation
+    ts = np.linspace(0.0, 1.0, 96)
     if len(pts) == 3:
         p0, p1, p2 = pts_arr
         cx = (1 - ts) ** 2 * p0[0] + 2 * (1 - ts) * ts * p1[0] + ts ** 2 * p2[0]
         cy = (1 - ts) ** 2 * p0[1] + 2 * (1 - ts) * ts * p1[1] + ts ** 2 * p2[1]
+    elif len(pts) == 4:
+        p0, p1, p2, p3 = pts_arr
+        cx = (1 - ts) ** 3 * p0[0] + 3 * (1 - ts) ** 2 * ts * p1[0] + 3 * (1 - ts) * ts ** 2 * p2[0] + ts ** 3 * p3[0]
+        cy = (1 - ts) ** 3 * p0[1] + 3 * (1 - ts) ** 2 * ts * p1[1] + 3 * (1 - ts) * ts ** 2 * p2[1] + ts ** 3 * p3[1]
     else:
-        idx = np.linspace(0, len(pts) - 1, 80)
+        idx = np.linspace(0, len(pts) - 1, 96)
         cx = np.interp(idx, np.arange(len(pts)), pts_arr[:, 0])
         cy = np.interp(idx, np.arange(len(pts)), pts_arr[:, 1])
 
     min_d = np.full((ph * ss, pw * ss), 999.0, dtype=np.float32)
     for i in range(len(ts)):
         t = ts[i]
-        rad = width * (0.45 + 0.55 * np.sin(t * np.pi)) if taper else width
+        rad = width * (0.28 + 0.72 * np.sin(t * np.pi)) if taper else width
         d = np.sqrt((gx - cx[i]) ** 2 + (gy - cy[i]) ** 2) - rad * 0.5
         min_d = np.minimum(min_d, d)
 
     cov = 1.0 - smoothstep(-0.35, 0.45, min_d)
-    # Downsample 4x4 box average
     cov_ds = cov.reshape(ph, ss, pw, ss).mean(axis=(1, 3))
     a = np.clip(cov_ds * color_rgba[3], 0.0, 255.0)
-    # Alpha-composite into layer
     patch = np.zeros((ph, pw, 4), dtype=np.float32)
     patch[:, :, 0] = color_rgba[0]
     patch[:, :, 1] = color_rgba[1]
@@ -197,7 +210,7 @@ def main():
     parts_data['body_wing_R'] = keep_top_components(w_r, 1)
     parts_data['body_wing_L'] = keep_top_components(w_l, 1)
 
-    # 2. Back hair vs Twin Braids (strictly 1 main component each -> zero floating hair tips!)
+    # 2. Back hair vs Twin Braids (strictly 1 main component each)
     braid_r_edge = 335.0 - np.clip(yy - 240.0, 0.0, 260.0) * 0.24
     braid_l_edge = 529.0 + np.clip(yy - 240.0, 0.0, 260.0) * 0.24
     in_y_braid = smoothstep(225.0, 260.0, yy)
@@ -222,7 +235,7 @@ def main():
     # 3. Back Mint Overskirt & Gold Tassels
     parts_data['skirt_back'] = keep_top_components(skirt_back_src, 1)
 
-    # 4. Body inner + upward neck extension (+20px into jawline) + scrub 1px stray dust
+    # 4. Body inner + upward neck extension (+20px into jawline)
     body = body_src.copy()
     ref_y = 246
     for y in range(214, ref_y):
@@ -251,7 +264,7 @@ def main():
     ns[:, :, 3] = np.clip(1.0 - d2, 0.0, 1.0) ** 1.4 * 0.42 * 255.0
     parts_data['neck_shadow'] = keep_top_components(ns, 1)
 
-    # 6. Arms (above body_inner so pink arm roses show cleanly)
+    # 6. Arms
     arm_r = arms_src.copy()
     arm_r[:, 432:, 3] = 0
     arm_l = arms_src.copy()
@@ -263,7 +276,7 @@ def main():
     parts_data['skirt_pleated'] = keep_top_components(skirt_front_src, 1)
     parts_data['waist_ribbon'] = keep_top_components(ribbon_src, 1)
 
-    # 8. Ears (clean skin ear silhouette, zero green hair fringe)
+    # 8. Ears
     def extract_ear(is_left):
         ear = empty_layer()
         if not is_left:
@@ -304,21 +317,22 @@ def main():
         dist = np.sqrt(dr * dr + dg * dg + db * db)
         return s, f, dist
 
-    # 10. Blush (strictly 2 clean symmetric cheek components, zero stray specks)
-    blush = empty_layer()
-    for (cx, cy) in [(406.0, 203.0), (458.0, 203.0)]:
-        x0, x1, y0, y1 = int(cx - 16), int(cx + 16), int(cy - 8), int(cy + 8)
-        s, f, _ = face_diff(expr_happy, (x0, y0, x1, y1))
+    # 10. Dedicated blush_R and blush_L (disables double-stacked shader cheekBlush!)
+    def make_blush(cx, cy):
+        bl = empty_layer()
+        x0, x1, y0, y1 = int(cx - 17), int(cx + 17), int(cy - 9), int(cy + 9)
         by, bx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-        ell = ((bx - cx) / 14.5) ** 2 + ((by - cy) / 7.0) ** 2
-        w_ell = np.clip(1.0 - ell, 0.0, 1.0)
-        red_shift = np.clip((f[:, :, 1] - s[:, :, 1]) * 0.7 + (f[:, :, 2] - s[:, :, 2]) * 0.5, 0.0, 80.0)
-        alpha = np.clip(red_shift * 3.8 * w_ell, 0.0, 210.0)
-        blush[y0:y1, x0:x1, 0] = 242.0
-        blush[y0:y1, x0:x1, 1] = 148.0
-        blush[y0:y1, x0:x1, 2] = 145.0
-        blush[y0:y1, x0:x1, 3] = np.maximum(blush[y0:y1, x0:x1, 3], alpha)
-    parts_data['blush'] = keep_top_components(blush, max_components=2, min_area=50)
+        ell = np.sqrt(((bx - cx) / 14.0) ** 2 + ((by - cy) / 6.8) ** 2)
+        w_ell = (1.0 - smoothstep(0.0, 1.0, ell)) ** 1.35
+        # Soft pastel peach-pink anime cheek blush (never harsh neon red)
+        bl[y0:y1, x0:x1, 0] = 246.0
+        bl[y0:y1, x0:x1, 1] = 158.0
+        bl[y0:y1, x0:x1, 2] = 156.0
+        bl[y0:y1, x0:x1, 3] = w_ell * 145.0
+        return keep_top_components(bl, 1)
+
+    parts_data['blush_R'] = make_blush(405.0, 203.5)
+    parts_data['blush_L'] = make_blush(459.0, 203.5)
 
     # 11. Nose (strictly 1 clean component)
     nose = empty_layer()
@@ -328,7 +342,7 @@ def main():
     nose[ny0:ny1, nx0:nx1, 3] = smoothstep(10.0, 30.0, dist) * 255.0
     parts_data['nose'] = keep_top_components(nose, 1)
 
-    # 12. 8-Layer Commercial Jelly Eyes (SEPARATED IRIS + INDEPENDENT PUPIL!)
+    # 12. 10-Layer Commercial Jelly Eyes (SEPARATED IRIS + INDEPENDENT PUPIL + CLEAN WINK!)
     def extract_eye(side):
         is_left = (side == 'L')
         cx = 457.0 if is_left else 407.0
@@ -336,7 +350,7 @@ def main():
         icx = 456.0 if is_left else 408.0
         icy = 190.0
         x0, x1 = (440, 476) if is_left else (388, 424)
-        y0, y1 = 176, 202
+        y0, y1 = 172, 202
         ey, ex = np.mgrid[y0:y1, x0:x1].astype(np.float32)
 
         s, f, _ = face_diff(master, (x0, y0, x1, y1))
@@ -356,58 +370,52 @@ def main():
         sclera[y0:y1, x0:x1, 2] = 232.0 + 20.0 * shadow_t
         sclera[y0:y1, x0:x1, 3] = sclera_a
 
-        # (b) Iris BASE (WITHOUT dark pupil core, WITHOUT white specular dots!)
-        # Smooth radial luminous pale yellow-green anime iris so independent pupil glides cleanly over it!
+        # (b) Silky Luminous Iris Base (WITHOUT dark pupil core or white specular dots!)
         iris = empty_layer()
         dx_i = (ex - icx) / 7.8
         dy_i = (ey - icy) / 8.2
         i_dist = np.sqrt(dx_i * dx_i + dy_i * dy_i)
         iris_a = (1.0 - smoothstep(0.84, 1.02, i_dist)) * 255.0
 
-        # Build smooth vertical + radial anime iris palette matching Idunn's exact pale yellow-green colors:
-        # Top shaded olive-green -> mid luminous chartreuse -> lower bright golden-lime glow -> dark olive rim
         vt = np.clip((ey - (icy - 7.5)) / 15.0, 0.0, 1.0)
-        # Base vertical gradient
-        top_col = np.array([128.0, 138.0, 78.0])
-        mid_col = np.array([196.0, 208.0, 122.0])
-        bot_col = np.array([232.0, 238.0, 162.0])
-        # Blend top->mid->bot
-        t1 = smoothstep(0.0, 0.52, vt)[:, :, None]
-        t2 = smoothstep(0.45, 0.95, vt)[:, :, None]
+        top_col = np.array([124.0, 138.0, 74.0])
+        mid_col = np.array([196.0, 212.0, 118.0])
+        bot_col = np.array([236.0, 244.0, 162.0])
+        t1 = smoothstep(0.0, 0.50, vt)[:, :, None]
+        t2 = smoothstep(0.46, 0.94, vt)[:, :, None]
         synth_iris = top_col * (1 - t1) + mid_col * t1
         synth_iris = synth_iris * (1 - t2) + bot_col * t2
-        # Add subtle dark olive outer rim (0.76..1.0)
+        # Soft luminous lower crescent glow
+        crescent = (1.0 - smoothstep(0.0, 0.55, np.sqrt(((ex - icx) / 5.2) ** 2 + ((ey - (icy + 3.4)) / 2.8) ** 2)))[:, :, None]
+        synth_iris = np.clip(synth_iris + np.array([18.0, 22.0, 14.0]) * crescent, 0.0, 255.0)
+        # Crisp dark olive outer iris ring
         rim_t = smoothstep(0.72, 0.96, i_dist)[:, :, None]
-        rim_col = np.array([76.0, 82.0, 48.0])
-        synth_iris = synth_iris * (1 - rim_t * 0.72) + rim_col * (rim_t * 0.72)
+        rim_col = np.array([72.0, 80.0, 44.0])
+        synth_iris = synth_iris * (1 - rim_t * 0.74) + rim_col * (rim_t * 0.74)
 
-        # Blend original master iris texture on the outer ring (where neither pupil nor specular nor lash)
-        # while smoothly replacing the central pupil zone (i_dist < 0.48) and specular dots with synth_iris!
         orig_rgb = s[:, :, :3].copy()
-        pupil_zone = 1.0 - smoothstep(0.32, 0.54, i_dist)
+        pupil_zone = 1.0 - smoothstep(0.32, 0.56, i_dist)
         spec_zone = ((lum > 234) & (b > 205)).astype(np.float32)
-        upper_zone = ((ey < icy - 3.2) & (lum < 105)).astype(np.float32)
+        upper_zone = (ey < icy - 2.6).astype(np.float32)
         replace_w = np.clip(np.maximum(np.maximum(pupil_zone, spec_zone), upper_zone), 0.0, 1.0)[:, :, None]
-        # Keep 55% of synth_iris everywhere for clean radial smoothness, 100% in pupil/spec/lash zones
-        blend_w = np.maximum(replace_w, 0.45)
+        blend_w = np.maximum(replace_w, 0.72)
         iris_rgb = orig_rgb * (1.0 - blend_w) + synth_iris * blend_w
         iris[y0:y1, x0:x1, :3] = iris_rgb
         iris[y0:y1, x0:x1, 3] = iris_a
 
         # (c) INDEPENDENT PUPIL (eye_R_pupil / eye_L_pupil)
-        # Soft dark olive-moss core with subtle deeper center & soft luminous outer halo so it floats naturally inside iris!
         pupil = empty_layer()
-        dx_p = (ex - icx) / 3.4
-        dy_p = (ey - (icy + 0.1)) / 3.9
+        dx_p = (ex - icx) / 3.3
+        dy_p = (ey - (icy + 0.1)) / 3.8
         p_dist = np.sqrt(dx_p * dx_p + dy_p * dy_p)
-        p_alpha = (1.0 - smoothstep(0.68, 1.05, p_dist)) * 235.0
+        p_alpha = (1.0 - smoothstep(0.62, 1.04, p_dist)) * 242.0
         core_t = smoothstep(0.0, 0.85, p_dist)
-        pupil[y0:y1, x0:x1, 0] = 68.0 + 36.0 * core_t
-        pupil[y0:y1, x0:x1, 1] = 74.0 + 38.0 * core_t
-        pupil[y0:y1, x0:x1, 2] = 42.0 + 22.0 * core_t
+        pupil[y0:y1, x0:x1, 0] = 56.0 + 40.0 * core_t
+        pupil[y0:y1, x0:x1, 1] = 64.0 + 42.0 * core_t
+        pupil[y0:y1, x0:x1, 2] = 36.0 + 24.0 * core_t
         pupil[y0:y1, x0:x1, 3] = p_alpha
 
-        # (d) Dual glossy highlights (crisp anti-aliased ovals, 1 component each)
+        # (d) Dual glossy highlights
         hl_main = empty_layer()
         m_hx, m_hy = icx - 2.9, icy - 2.5
         md = np.sqrt(((ex - m_hx) / 2.2) ** 2 + ((ey - m_hy) / 1.9) ** 2)
@@ -420,11 +428,10 @@ def main():
         hl_sub[y0:y1, x0:x1, :3] = np.array([255.0, 255.0, 238.0])
         hl_sub[y0:y1, x0:x1, 3] = (1.0 - smoothstep(0.5, 1.05, sd)) * 225.0
 
-        # (e) Crisp 4-point Golden-White Starry Eye Overlay (clean single component, zero stray specks)
+        # (e) Crisp 4-point Golden-White Starry Eye Overlay
         starry = empty_layer()
         sx = np.abs(ex - icx)
         sy = np.abs(ey - icy)
-        # 4-point diamond/star distance function: (sx^0.65 + sy^0.65)
         star_r = (sx / 5.4) ** 0.65 + (sy / 5.8) ** 0.65
         star_core = (1.0 - smoothstep(0.55, 1.02, star_r)) * 250.0
         glow_r = np.sqrt((sx / 5.5) ** 2 + (sy / 5.8) ** 2)
@@ -446,37 +453,41 @@ def main():
         lashes_u[y0:y1, x0:x1, 3] = line_a * ul_band * 255.0
         lashes_u = keep_top_components(lashes_u, 1)
 
-        # (g) Lower lashes (clean unbroken delicate lower lash curve, zero stray specks)
+        # (g) Lower lashes (clean unbroken delicate lower lash curve)
         lashes_l = empty_layer()
         ll_band = smoothstep(193.8, 195.2, ey) * (1.0 - smoothstep(199.2, 201.0, ey))
         ll_x = 1.0 - smoothstep(10.5, 14.5, np.abs(ex - cx))
         lashes_l[y0:y1, x0:x1, :3] = s[:, :, :3]
         lashes_l[y0:y1, x0:x1, 3] = line_a * ll_band * ll_x * 255.0
-        # Reinforce slightly with delicate arc so lower lash is 1 unbroken stroke
         if is_left:
-            draw_smooth_arc(lashes_l, [(446.5, 196.2), (457.0, 197.8), (467.5, 195.5)], 1.0, (78, 56, 52, 165))
+            draw_smooth_arc(lashes_l, [(446.5, 196.2), (457.0, 197.8), (467.5, 195.5)], 0.95, (78, 56, 52, 160))
         else:
-            draw_smooth_arc(lashes_l, [(396.5, 195.5), (407.0, 197.8), (417.5, 196.2)], 1.0, (78, 56, 52, 165))
+            draw_smooth_arc(lashes_l, [(396.5, 195.5), (407.0, 197.8), (417.5, 196.2)], 0.95, (78, 56, 52, 160))
         lashes_l = keep_top_components(lashes_l, 1)
 
-        # (h) Eyelid crease (clean unbroken single delicate curve above upper lash!)
+        # (h) Delicate Eyelid Crease positioned higher (y=177.2) and softer warm skin-shadow tone
+        # so WebGLRenderer's +11px closeAmt shift stays cleanly merged with the upper lid instead of
+        # dropping a grey ghost arc underneath the winking eye!
         crease = empty_layer()
         if is_left:
-            draw_smooth_arc(crease, [(445.0, 181.0), (457.0, 178.4), (468.5, 181.2)], 1.15, (86, 62, 56, 195))
+            draw_smooth_arc(crease, [(447.5, 179.0), (456.8, 176.6), (466.0, 178.8)], 0.95, (148, 112, 102, 130))
         else:
-            draw_smooth_arc(crease, [(395.5, 181.2), (407.0, 178.4), (419.0, 181.0)], 1.15, (86, 62, 56, 195))
+            draw_smooth_arc(crease, [(398.0, 178.8), (407.2, 176.6), (416.5, 179.0)], 0.95, (148, 112, 102, 130))
         crease = keep_top_components(crease, 1)
 
-        # (i) Closed happy eye (directly from expr_happy_open.png, strictly 1 clean component!)
+        # (i) Razor-Clean Closed Happy Eye (smooth tapered anime lash arch, zero smudge/grey oval underneath!)
         closed = empty_layer()
-        sh, fh, _ = face_diff(expr_happy, (x0, y0, x1, y1))
-        h_lum = 0.299 * sh[:, :, 0] + 0.587 * sh[:, :, 1] + 0.114 * sh[:, :, 2]
-        f_lum = 0.299 * fh[:, :, 0] + 0.587 * fh[:, :, 1] + 0.114 * fh[:, :, 2]
-        h_dark = f_lum - h_lum
-        closed_band = smoothstep(182.0, 184.0, ey) * (1.0 - smoothstep(194.0, 197.0, ey))
-        closed_a = smoothstep(22.0, 72.0, h_dark) * (~hair_mask).astype(np.float32) * closed_band * 255.0
-        closed[y0:y1, x0:x1, :3] = sh[:, :, :3]
-        closed[y0:y1, x0:x1, 3] = closed_a
+        if is_left:
+            # Soft warm eyelid shadow slightly above the lash arch
+            draw_smooth_arc(closed, [(444.5, 190.4), (457.0, 185.0), (470.5, 189.6)], 4.0, (124, 82, 72, 115))
+            # Crisp main dark-brown anime closed lash curve
+            draw_smooth_arc(closed, [(444.0, 191.0), (457.0, 185.6), (470.8, 190.2)], 2.6, (72, 46, 40, 250))
+            # Delicate upturned outer lash wing
+            draw_smooth_arc(closed, [(466.5, 188.8), (469.8, 189.2), (472.2, 187.8)], 1.35, (72, 46, 40, 235))
+        else:
+            draw_smooth_arc(closed, [(393.5, 189.6), (407.0, 185.0), (419.5, 190.4)], 4.0, (124, 82, 72, 115))
+            draw_smooth_arc(closed, [(393.2, 190.2), (407.0, 185.6), (420.0, 191.0)], 2.6, (72, 46, 40, 250))
+            draw_smooth_arc(closed, [(391.8, 187.8), (394.2, 189.2), (397.5, 188.8)], 1.35, (72, 46, 40, 235))
         closed = keep_top_components(closed, 1)
 
         parts_data[f'eye_{side}_sclera'] = keep_top_components(sclera, 1)
@@ -493,67 +504,76 @@ def main():
     extract_eye('R')
     extract_eye('L')
 
-    # 13. 5-Layer AIUEO/VBridger Mouth (strictly 1 clean component per part, solid upper teeth!)
+    # 13. 5-Layer AIUEO/VBridger Mouth (razor-clean, zero stray dark blobs, 100% locked bounds!)
+    # (a) Closed gentle smile line (crisp single delicate curve, zero hanging beige smudges!)
     m_closed = empty_layer()
-    mx0, my0, mx1, my1 = 418, 217, 446, 228
-    s, f, dist = face_diff(master, (mx0, my0, mx1, my1))
-    m_closed[my0:my1, mx0:mx1, :3] = s[:, :, :3]
-    m_closed[my0:my1, mx0:mx1, 3] = smoothstep(14.0, 42.0, dist) * 255.0
+    draw_smooth_arc(m_closed, [(422.5, 221.4), (432.0, 223.8), (441.5, 221.4)], 1.45, (148, 86, 82, 235))
+    # Subtle soft lower-lip highlight shadow right under center
+    draw_smooth_arc(m_closed, [(428.5, 225.2), (432.0, 225.7), (435.5, 225.2)], 0.9, (220, 152, 146, 80))
     parts_data['mouth_closed'] = keep_top_components(m_closed, 1)
 
+    # (b) Pout O-mouth (from expr_pout_starry.png, cleanly scrubbed)
     m_pout = empty_layer()
     px0, py0, px1, py1 = 423, 215, 441, 232
     s, f, dist = face_diff(expr_pout, (px0, py0, px1, py1))
     m_pout[py0:py1, px0:px1, :3] = s[:, :, :3]
-    m_pout[py0:py1, px0:px1, 3] = smoothstep(14.0, 40.0, dist) * 255.0
+    m_pout[py0:py1, px0:px1, 3] = smoothstep(18.0, 44.0, dist) * 255.0
     parts_data['mouth_pout'] = keep_top_components(m_pout, 1)
 
+    # (c) Open mouth cavity + teeth + tongue + thin delicate lip contour (all tightly aligned!)
+    # Smooth analytical anime open-smile cavity matching Idunn's exact mouth center (432, 222)
     ox0, oy0, ox1, oy1 = 416, 214, 448, 234
-    s, f, dist = face_diff(expr_happy, (ox0, oy0, ox1, oy1))
-    om_a = smoothstep(18.0, 48.0, dist)
-    r, g, b = s[:, :, 0], s[:, :, 1], s[:, :, 2]
-    lum = 0.299 * r + 0.587 * g + 0.114 * b
     my, mx = np.mgrid[oy0:oy1, ox0:ox1].astype(np.float32)
+    # Signed distance for a cute anime open smile (flat-arched upper lip, rounded D-shape lower lip)
+    nx = (mx - 432.0) / 11.2
+    # Upper boundary: gentle smile arch y_top(nx) = 217.2 + 1.0 * nx^2
+    y_top = 217.3 + 1.1 * (nx ** 2)
+    # Lower boundary: smooth bowl y_bot(nx) = 230.2 - 11.8 * nx^2 (clamped for |nx| <= 1)
+    under_x = np.clip(1.0 - nx ** 2, 0.0, 1.0)
+    y_bot = 218.4 + 11.8 * (under_x ** 0.65)
+    inside_x = 1.0 - smoothstep(0.92, 1.05, np.abs(nx))
+    inside_top = smoothstep(y_top - 0.65, y_top + 0.65, my)
+    inside_bot = 1.0 - smoothstep(y_bot - 0.75, y_bot + 0.75, my)
+    cav_a = np.clip(inside_x * inside_top * inside_bot, 0.0, 1.0)
 
     m_cavity = empty_layer()
-    # Fill any interior teeth-gap inside the open mouth contour so Stencil mask is 100% solid
-    cav_bin = (om_a > 0.25)
-    cav_closed = np.array(
-        Image.fromarray((cav_bin.astype(np.uint8) * 255))
-        .filter(ImageFilter.MaxFilter(3))
-        .filter(ImageFilter.MinFilter(3))
-    ) / 255.0
-    cav_alpha = np.maximum(om_a, cav_closed * 0.96)
-    m_cavity[oy0:oy1, ox0:ox1, 0] = 152.0
-    m_cavity[oy0:oy1, ox0:ox1, 1] = 74.0
-    m_cavity[oy0:oy1, ox0:ox1, 2] = 82.0
-    m_cavity[oy0:oy1, ox0:ox1, 3] = cav_alpha * 255.0
+    # Rich shaded warm-maroon anime mouth interior (deeper near upper roof)
+    roof_t = smoothstep(217.5, 225.5, my)
+    m_cavity[oy0:oy1, ox0:ox1, 0] = 128.0 + 36.0 * roof_t
+    m_cavity[oy0:oy1, ox0:ox1, 1] = 56.0 + 24.0 * roof_t
+    m_cavity[oy0:oy1, ox0:ox1, 2] = 66.0 + 22.0 * roof_t
+    m_cavity[oy0:oy1, ox0:ox1, 3] = cav_a * 255.0
     m_cavity = keep_top_components(m_cavity, 1)
 
-    # Clean, unbroken upper white teeth bar clipped to upper cavity (zero fragmented specks!)
+    # Clean upper white teeth tucked neatly along upper mouth arch
     m_teeth = empty_layer()
-    cav_a = m_cavity[oy0:oy1, ox0:ox1, 3] / 255.0
-    teeth_y = smoothstep(216.2, 217.4, my) * (1.0 - smoothstep(219.6, 221.2, my))
-    teeth_x = 1.0 - smoothstep(9.0, 11.8, np.abs(mx - 432.0))
+    teeth_bot = 220.4 + 0.5 * (nx ** 2)
+    teeth_y = smoothstep(y_top - 0.2, y_top + 0.6, my) * (1.0 - smoothstep(teeth_bot - 0.6, teeth_bot + 0.5, my))
+    teeth_x = 1.0 - smoothstep(0.76, 0.94, np.abs(nx))
     m_teeth[oy0:oy1, ox0:ox1, 0] = 254.0
     m_teeth[oy0:oy1, ox0:ox1, 1] = 251.0
     m_teeth[oy0:oy1, ox0:ox1, 2] = 250.0
     m_teeth[oy0:oy1, ox0:ox1, 3] = np.clip(cav_a * teeth_y * teeth_x * 255.0, 0.0, 255.0)
     m_teeth = keep_top_components(m_teeth, 1)
 
+    # Soft coral-pink rounded tongue in the lower half of the cavity
     m_tongue = empty_layer()
-    tongue_m = cav_a * smoothstep(220.2, 222.5, my) * smoothstep(138.0, 180.0, r)
-    m_tongue[oy0:oy1, ox0:ox1, 0] = np.clip(r * 1.03, 0, 255)
-    m_tongue[oy0:oy1, ox0:ox1, 1] = np.clip(g * 0.97, 0, 255)
-    m_tongue[oy0:oy1, ox0:ox1, 2] = np.clip(b * 0.97, 0, 255)
+    tongue_top = 223.8 + 1.8 * (nx ** 2)
+    tongue_m = cav_a * smoothstep(tongue_top - 0.9, tongue_top + 0.9, my)
+    # Gentle lighter highlight on top of tongue
+    tg_hi = 1.0 - smoothstep(224.0, 229.5, my)
+    m_tongue[oy0:oy1, ox0:ox1, 0] = 236.0 + 12.0 * tg_hi
+    m_tongue[oy0:oy1, ox0:ox1, 1] = 132.0 + 16.0 * tg_hi
+    m_tongue[oy0:oy1, ox0:ox1, 2] = 134.0 + 14.0 * tg_hi
     m_tongue[oy0:oy1, ox0:ox1, 3] = tongue_m * 255.0
     m_tongue = keep_top_components(m_tongue, 1)
 
+    # Delicate thin outer lip outline ONLY (never obscures teeth, zero dark-red corner blobs!)
+    # Shares the exact bounding box of mouth_cavity so topY & boxCx deform 100% in lockstep!
     m_lip = empty_layer()
-    lip_m = cav_a * (1.0 - smoothstep(130.0, 172.0, lum))
-    m_lip[oy0:oy1, ox0:ox1, :3] = s[:, :, :3]
-    m_lip[oy0:oy1, ox0:ox1, 3] = lip_m * 255.0
-    m_lip = keep_top_components(m_lip, 1)
+    draw_smooth_arc(m_lip, [(420.6, 218.5), (432.0, 217.2), (443.4, 218.5)], 1.15, (120, 62, 62, 220))
+    draw_smooth_arc(m_lip, [(421.8, 221.0), (425.0, 227.5), (432.0, 230.2)], 0.95, (142, 78, 76, 175))
+    draw_smooth_arc(m_lip, [(432.0, 230.2), (439.0, 227.5), (442.2, 221.0)], 0.95, (142, 78, 76, 175))
 
     parts_data['mouth_cavity'] = m_cavity
     parts_data['mouth_tongue'] = m_tongue
@@ -562,33 +582,63 @@ def main():
 
     # 14. Eyebrows (clean, continuous sage-green anime arches for crisp 透眉 over bangs!)
     brow_r = empty_layer()
-    draw_smooth_arc(brow_r, [(396.5, 173.8), (408.5, 169.8), (421.0, 172.4)], 2.1, (76, 98, 72, 235))
+    draw_smooth_arc(brow_r, [(396.5, 173.8), (408.5, 169.8), (421.0, 172.4)], 2.0, (76, 98, 72, 235))
     brow_l = empty_layer()
-    draw_smooth_arc(brow_l, [(443.0, 172.4), (455.5, 169.8), (467.5, 173.8)], 2.1, (76, 98, 72, 235))
+    draw_smooth_arc(brow_l, [(443.0, 172.4), (455.5, 169.8), (467.5, 173.8)], 2.0, (76, 98, 72, 235))
     parts_data['brow_R'] = keep_top_components(brow_r, 1)
     parts_data['brow_L'] = keep_top_components(brow_l, 1)
 
-    # 15. Front Hair Split: headdress_roses, hair_bangs (inpainted behind roses!), hair_side_R, hair_side_L
+    # 15. Front Hair Split: pure pink headdress_roses + bead-free inpainted hair_bangs!
     fh = front_hair_src.copy()
     fh_r, fh_g, fh_b, fh_a = fh[:, :, 0], fh[:, :, 1], fh[:, :, 2], fh[:, :, 3]
-    rose_region = (xx >= 452) & (yy <= 188) & (fh_a > 10)
-    pink_core = rose_region & (fh_r > fh_g + 10)
-    # Tight 3x3 dilation includes dark rose outline without grabbing neighboring green hair
+
+    # Strictly isolate the two pink roses (excluding yellow-gold beads where R>180, G>140, B<140 or x<461!)
+    rose_region = (xx >= 460) & (yy <= 186) & (fh_a > 10)
+    is_gold_bead = ((fh_r > 145) & (fh_g > 110) & (fh_b < 155) & ((fh_r - fh_b) > 35)) | ((xx < 467) & (yy < 132) & (fh_g > 140) & (fh_b < 170))
+    pink_core = rose_region & (fh_r > fh_g + 12) & (fh_b > 118) & (~is_gold_bead)
     pink_im = Image.fromarray((pink_core.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(3))
     not_green_hair = ~((fh_g > fh_r + 8) & (fh_r < 175))
-    rose_mask = (np.array(pink_im) > 127) & rose_region & not_green_hair
+    rose_mask = (np.array(pink_im) > 127) & rose_region & not_green_hair & (~is_gold_bead)
 
     headdress = empty_layer()
     headdress[rose_mask] = fh[rose_mask]
     parts_data['headdress_roses'] = keep_top_components(headdress, 1)
 
-    # Inpaint sage-green crown hair cleanly behind headdress_roses (mirroring left crown hair!)
+    # Build a bead-free left crown donor BEFORE mirroring onto the right crown behind headdress_roses!
+    donor_fh = fh.copy()
+    # Detect warm golden-brown beads on the left crown (xx < 432, yy < 190)
+    left_crown_bead = (
+        (xx < 432) & (yy < 192) & (donor_fh[:, :, 3] > 20)
+        & ((donor_fh[:, :, 0] > donor_fh[:, :, 1] - 4) & (donor_fh[:, :, 0] > donor_fh[:, :, 2] + 35))
+    )
+    # Dilate bead mask slightly (5x5) to catch dark bead outlines too
+    bead_dil = np.array(Image.fromarray((left_crown_bead.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(5))) > 127
+    # Replace gold beads on donor_fh with smooth sage-green hair sampled 8px horizontally inward (+8px toward center)
+    bead_ys, bead_xs = np.where(bead_dil)
+    for by, bx in zip(bead_ys, bead_xs):
+        sx = min(430, bx + 10)
+        if donor_fh[by, sx, 3] > 180 and donor_fh[by, sx, 1] > donor_fh[by, sx, 0]:
+            donor_fh[by, bx, :3] = donor_fh[by, sx, :3]
+        else:
+            donor_fh[by, bx, :3] = np.array([124.0, 152.0, 114.0])
+
+    # Now mirror bead-free left crown onto the right crown behind headdress_roses!
     hair_for_bangs = fh.copy()
-    mirrored_fh = fh[:, ::-1, :]
-    erase_rose = (np.array(Image.fromarray((pink_core.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(5))) > 127) & rose_region
+    mirrored_fh = donor_fh[:, ::-1, :]
+    # Also erase any residual rose outline + adjacent stray gold bead pixels right behind the roses
+    erase_rose_core = rose_region & ((fh_r > fh_g + 8) | is_gold_bead)
+    erase_rose = (np.array(Image.fromarray((erase_rose_core.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(7))) > 127) & (xx >= 454) & (yy <= 188)
     rose_fill = erase_rose & (mirrored_fh[:, :, 3] > 20)
     hair_for_bangs[rose_fill] = mirrored_fh[rose_fill]
     hair_for_bangs[erase_rose & (~rose_fill), 3] = 0.0
+
+    # Gently smooth the transition seam on the right crown patch (x=456..515, y=88..184)
+    patch_im = Image.fromarray(np.clip(np.round(hair_for_bangs[88:186, 454:518]), 0, 255).astype(np.uint8), 'RGBA')
+    patch_blur = np.array(patch_im.filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32)
+    seam_m = erase_rose[88:186, 454:518] & (hair_for_bangs[88:186, 454:518, 3] > 20)
+    hair_for_bangs[88:186, 454:518, :3][seam_m] = (
+        hair_for_bangs[88:186, 454:518, :3][seam_m] * 0.55 + patch_blur[:, :, :3][seam_m] * 0.45
+    )
 
     bangs_mask = 1.0 - smoothstep(196.0, 214.0, yy)
     side_mask = smoothstep(186.0, 204.0, yy)
@@ -616,7 +666,7 @@ def main():
     av_bg.alpha_composite(av_crop)
     av_bg.resize((256, 256), Image.Resampling.LANCZOS).save(os.path.join(OUT_DIR, 'avatar.png'), 'PNG')
 
-    # 17. Assemble 49-part Commercial Schema-2 rig.json (with independent eye_R_pupil / eye_L_pupil!)
+    # 17. Assemble 50-part Commercial Schema-2 rig.json (ALL parts opacity=1, matching langcore & dafeiyu!)
     SPECS = [
         ('body_wing_R', 'Right Fairy Wing', '右淡金羽翼', 'body', 0, [410.0, 285.0], 12, 10, True, 1),
         ('body_wing_L', 'Left Fairy Wing', '左淡金羽翼', 'body', 1, [454.0, 285.0], 12, 10, True, 1),
@@ -633,40 +683,41 @@ def main():
         ('ear_R', 'Right Ear', '右耳', 'head', 12, [384.0, 200.0], 4, 4, True, 1),
         ('ear_L', 'Left Ear', '左耳', 'head', 13, [480.0, 200.0], 4, 4, True, 1),
         ('face_base', 'Face Base', '洁净脸底', 'head', 14, [432.0, 195.0], 14, 14, True, 1),
-        ('blush', 'Cheek Blush', '脸颊红晕', 'face', 15, [432.0, 203.0], 8, 4, True, 0),
-        ('nose', 'Nose', '鼻尖', 'face', 16, [432.0, 207.0], 2, 2, True, 1),
-        ('eye_R_sclera', 'Right Sclera', '右眼白（蒙版）', 'face', 17, [407.0, 189.0], 8, 4, True, 1),
-        ('eye_L_sclera', 'Left Sclera', '左眼白（蒙版）', 'face', 18, [457.0, 189.0], 8, 4, True, 1),
-        ('eye_R_iris', 'Right Iris Base', '右浅绿虹膜底', 'face', 19, [408.0, 190.0], 6, 6, True, 1),
-        ('eye_L_iris', 'Left Iris Base', '左浅绿虹膜底', 'face', 20, [456.0, 190.0], 6, 6, True, 1),
-        ('eye_R_pupil', 'Right Pupil', '右独立瞳孔', 'face', 21, [408.0, 190.1], 4, 4, True, 1),
-        ('eye_L_pupil', 'Left Pupil', '左独立瞳孔', 'face', 22, [456.0, 190.1], 4, 4, True, 1),
-        ('eye_R_highlight_sub', 'Right Eye Sub Highlight', '右眼副高光', 'face', 23, [410.7, 192.9], 4, 4, True, 1),
-        ('eye_L_highlight_sub', 'Left Eye Sub Highlight', '左眼副高光', 'face', 24, [458.7, 192.9], 4, 4, True, 1),
-        ('eye_R_highlight_main', 'Right Eye Main Highlight', '右眼主高光', 'face', 25, [405.1, 187.5], 4, 4, True, 1),
-        ('eye_L_highlight_main', 'Left Eye Main Highlight', '左眼主高光', 'face', 26, [453.1, 187.5], 4, 4, True, 1),
-        ('eye_R_starry', 'Right Starry Eye', '右星星眼特效', 'face', 27, [408.0, 190.0], 4, 4, True, 0),
-        ('eye_L_starry', 'Left Starry Eye', '左星星眼特效', 'face', 28, [456.0, 190.0], 4, 4, True, 0),
-        ('eye_R_lashes_lower', 'Right Lower Lashes', '右下睫毛', 'face', 29, [407.0, 196.5], 6, 2, True, 1),
-        ('eye_L_lashes_lower', 'Left Lower Lashes', '左下睫毛', 'face', 30, [457.0, 196.5], 6, 2, True, 1),
-        ('eye_R_lashes_upper', 'Right Upper Lashes', '右上睫毛（透眼）', 'face', 31, [407.0, 185.0], 8, 4, True, 1),
-        ('eye_L_lashes_upper', 'Left Upper Lashes', '左上睫毛（透眼）', 'face', 32, [457.0, 185.0], 8, 4, True, 1),
-        ('eye_R_crease', 'Right Eyelid Crease', '右双眼皮褶', 'face', 33, [407.0, 180.0], 6, 2, True, 1),
-        ('eye_L_crease', 'Left Eyelid Crease', '左双眼皮褶', 'face', 34, [457.0, 180.0], 6, 2, True, 1),
-        ('eye_R_closed', 'Right Closed Eye', '右闭眼弧线', 'face', 35, [407.0, 189.0], 8, 4, True, 0),
-        ('eye_L_closed', 'Left Closed Eye', '左闭眼弧线', 'face', 36, [457.0, 189.0], 8, 4, True, 0),
-        ('mouth_cavity', 'Mouth Cavity', '口腔底（蒙版）', 'face', 37, [432.0, 222.0], 8, 6, True, 0),
-        ('mouth_tongue', 'Mouth Tongue', '舌头', 'face', 38, [432.0, 225.0], 6, 4, True, 0),
-        ('mouth_teeth', 'Mouth Teeth', '上排牙齿', 'face', 39, [432.0, 218.5], 6, 2, True, 0),
-        ('mouth_lip_open', 'Open Mouth Lips', '张口唇线', 'face', 40, [432.0, 222.0], 8, 6, True, 0),
-        ('mouth_pout', 'Pout O-Mouth', '嘟嘴 O 型口', 'face', 41, [432.0, 223.0], 8, 4, True, 0),
-        ('mouth_closed', 'Closed Smile Mouth', '闭口微笑', 'face', 42, [432.0, 222.0], 8, 4, True, 1),
-        ('brow_R', 'Right Eyebrow', '右眉（透眉）', 'face', 43, [408.0, 171.5], 8, 2, True, 1),
-        ('brow_L', 'Left Eyebrow', '左眉（透眉）', 'face', 44, [456.0, 171.5], 8, 2, True, 1),
-        ('hair_side_R', 'Right Side Lock & Chest Braid', '右侧发与胸前细辫', 'hair', 45, [378.0, 195.0], 10, 14, True, 1),
-        ('hair_side_L', 'Left Side Lock', '左侧发', 'hair', 46, [486.0, 195.0], 10, 14, True, 1),
-        ('hair_bangs', 'Front Bangs & Crown', '前刘海与顶发', 'hair', 47, [432.0, 130.0], 14, 12, True, 1),
-        ('headdress_roses', 'Pink Rose Cluster', '粉色玫瑰头饰', 'accessory', 48, [480.0, 142.0], 8, 8, True, 1),
+        ('blush_R', 'Right Cheek Blush', '右脸颊红晕', 'face', 15, [405.0, 203.5], 6, 4, True, 1),
+        ('blush_L', 'Left Cheek Blush', '左脸颊红晕', 'face', 16, [459.0, 203.5], 6, 4, True, 1),
+        ('nose', 'Nose', '鼻尖', 'face', 17, [432.0, 207.0], 2, 2, True, 1),
+        ('eye_R_sclera', 'Right Sclera', '右眼白（蒙版）', 'face', 18, [407.0, 189.0], 8, 4, True, 1),
+        ('eye_L_sclera', 'Left Sclera', '左眼白（蒙版）', 'face', 19, [457.0, 189.0], 8, 4, True, 1),
+        ('eye_R_iris', 'Right Iris Base', '右浅绿虹膜底', 'face', 20, [408.0, 190.0], 6, 6, True, 1),
+        ('eye_L_iris', 'Left Iris Base', '左浅绿虹膜底', 'face', 21, [456.0, 190.0], 6, 6, True, 1),
+        ('eye_R_pupil', 'Right Pupil', '右独立瞳孔', 'face', 22, [408.0, 190.1], 4, 4, True, 1),
+        ('eye_L_pupil', 'Left Pupil', '左独立瞳孔', 'face', 23, [456.0, 190.1], 4, 4, True, 1),
+        ('eye_R_highlight_sub', 'Right Eye Sub Highlight', '右眼副高光', 'face', 24, [410.7, 192.9], 4, 4, True, 1),
+        ('eye_L_highlight_sub', 'Left Eye Sub Highlight', '左眼副高光', 'face', 25, [458.7, 192.9], 4, 4, True, 1),
+        ('eye_R_highlight_main', 'Right Eye Main Highlight', '右眼主高光', 'face', 26, [405.1, 187.5], 4, 4, True, 1),
+        ('eye_L_highlight_main', 'Left Eye Main Highlight', '左眼主高光', 'face', 27, [453.1, 187.5], 4, 4, True, 1),
+        ('eye_R_starry', 'Right Starry Eye', '右星星眼特效', 'face', 28, [408.0, 190.0], 4, 4, True, 1),
+        ('eye_L_starry', 'Left Starry Eye', '左星星眼特效', 'face', 29, [456.0, 190.0], 4, 4, True, 1),
+        ('eye_R_lashes_lower', 'Right Lower Lashes', '右下睫毛', 'face', 30, [407.0, 196.5], 6, 2, True, 1),
+        ('eye_L_lashes_lower', 'Left Lower Lashes', '左下睫毛', 'face', 31, [457.0, 196.5], 6, 2, True, 1),
+        ('eye_R_lashes_upper', 'Right Upper Lashes', '右上睫毛（透眼）', 'face', 32, [407.0, 185.0], 8, 4, True, 1),
+        ('eye_L_lashes_upper', 'Left Upper Lashes', '左上睫毛（透眼）', 'face', 33, [457.0, 185.0], 8, 4, True, 1),
+        ('eye_R_crease', 'Right Eyelid Crease', '右双眼皮褶', 'face', 34, [407.0, 177.5], 6, 2, True, 1),
+        ('eye_L_crease', 'Left Eyelid Crease', '左双眼皮褶', 'face', 35, [457.0, 177.5], 6, 2, True, 1),
+        ('eye_R_closed', 'Right Closed Eye', '右闭眼弧线', 'face', 36, [407.0, 189.0], 8, 4, True, 1),
+        ('eye_L_closed', 'Left Closed Eye', '左闭眼弧线', 'face', 37, [457.0, 189.0], 8, 4, True, 1),
+        ('mouth_cavity', 'Mouth Cavity', '口腔底（蒙版）', 'face', 38, [432.0, 222.0], 8, 6, True, 1),
+        ('mouth_tongue', 'Mouth Tongue', '舌头', 'face', 39, [432.0, 225.0], 6, 4, True, 1),
+        ('mouth_teeth', 'Mouth Teeth', '上排牙齿', 'face', 40, [432.0, 219.0], 6, 2, True, 1),
+        ('mouth_lip_open', 'Open Mouth Lips', '张口唇线', 'face', 41, [432.0, 222.0], 8, 6, True, 1),
+        ('mouth_pout', 'Pout O-Mouth', '嘟嘴 O 型口', 'face', 42, [432.0, 223.0], 8, 4, True, 1),
+        ('mouth_closed', 'Closed Smile Mouth', '闭口微笑', 'face', 43, [432.0, 222.5], 8, 4, True, 1),
+        ('brow_R', 'Right Eyebrow', '右眉（透眉）', 'face', 44, [408.0, 171.5], 8, 2, True, 1),
+        ('brow_L', 'Left Eyebrow', '左眉（透眉）', 'face', 45, [456.0, 171.5], 8, 2, True, 1),
+        ('hair_side_R', 'Right Side Lock & Chest Braid', '右侧发与胸前细辫', 'hair', 46, [378.0, 195.0], 10, 14, True, 1),
+        ('hair_side_L', 'Left Side Lock', '左侧发', 'hair', 47, [486.0, 195.0], 10, 14, True, 1),
+        ('hair_bangs', 'Front Bangs & Crown', '前刘海与顶发', 'hair', 48, [432.0, 130.0], 14, 12, True, 1),
+        ('headdress_roses', 'Pink Rose Cluster', '粉色玫瑰头饰', 'accessory', 49, [480.0, 142.0], 8, 8, True, 1),
     ]
 
     # Remove stale PNGs in PARTS_DIR first
@@ -675,8 +726,14 @@ def main():
             os.remove(os.path.join(PARTS_DIR, f))
 
     rig_parts = []
+    cavity_bounds = None
     for (pid, name, name_zh, group, z, pivot, cols, rows, visible, opacity) in SPECS:
-        bounds = save_cropped_part(parts_data[pid], pid)
+        # Lock mouth_lip_open to the EXACT bounding box of mouth_cavity so WebGLRenderer's
+        # MOUTH_CAVITY deformation (topY = b.y + b.h*0.24, boxCx) stays 100% locked with zero drift!
+        fixed_b = cavity_bounds if pid == 'mouth_lip_open' else None
+        bounds = save_cropped_part(parts_data[pid], pid, fixed_bounds=fixed_b)
+        if pid == 'mouth_cavity':
+            cavity_bounds = bounds
         rig_parts.append({
             'id': pid,
             'name': name,
@@ -694,8 +751,8 @@ def main():
 
     rig = {
         'schema': 2,
-        'modelName': '伊登 Idunn · Commercial NB3 Live2D (49 Parts · Layered Pupils)',
-        'version': '1.1.0-nb3-layered-pupil',
+        'modelName': '伊登 Idunn · Commercial NB3 Live2D (50 Parts · Layered Pupils)',
+        'version': '1.2.0-nb3-studio-polished',
         'canvasWidth': W,
         'canvasHeight': H,
         'headPivot': [432.0, 244.0],
@@ -710,7 +767,7 @@ def main():
     with open(os.path.join(OUT_DIR, 'rig.json'), 'w', encoding='utf-8') as f:
         json.dump(rig, f, indent=2, ensure_ascii=False)
 
-    # 18. Render Sanity Composites + Eye Gaze Parallax Verification Sheet!
+    # 18. Render Sanity Composites + Wink Simulation + Eye Gaze Parallax Verification Sheet!
     def shift_layer(layer, dx, dy):
         if dx == 0 and dy == 0:
             return layer
@@ -719,20 +776,31 @@ def main():
         shifted.paste(im, (int(round(dx)), int(round(dy))))
         return np.array(shifted, dtype=np.float32)
 
-    def compose_parts(override_opacity=None, gaze=(0.0, 0.0)):
+    def compose_parts(override_opacity=None, gaze=(0.0, 0.0), shifts=None):
         override_opacity = override_opacity or {}
+        shifts = shifts or {}
         gx, gy = gaze
+        # Default neutral resting opacities (mirroring WebGLRenderer idle state)
+        default_op = {
+            'blush_R': 0.2, 'blush_L': 0.2,
+            'eye_R_starry': 0.0, 'eye_L_starry': 0.0,
+            'eye_R_closed': 0.0, 'eye_L_closed': 0.0,
+            'mouth_cavity': 0.0, 'mouth_tongue': 0.0, 'mouth_teeth': 0.0,
+            'mouth_lip_open': 0.0, 'mouth_pout': 0.0,
+        }
         canvas = np.zeros((H, W, 4), dtype=np.float32)
         canvas[:, :, :3] = 245.0
         canvas[:, :, 3] = 255.0
-        # Sclera masks for clipping iris/pupil/highlights/starry during gaze test
         sclera_mask = np.clip((parts_data['eye_R_sclera'][:, :, 3] + parts_data['eye_L_sclera'][:, :, 3]) / 255.0, 0.0, 1.0)
         for p in sorted(rig_parts, key=lambda x: x['zIndex']):
             pid = p['id']
-            op = override_opacity.get(pid, p['opacity'])
+            op = override_opacity.get(pid, default_op.get(pid, 1.0))
             if op <= 0:
                 continue
             layer = parts_data[pid].copy()
+            if pid in shifts:
+                sx, sy = shifts[pid]
+                layer = shift_layer(layer, sx, sy)
             if pid.endswith('_iris'):
                 layer = shift_layer(layer, gx * 4.6, -gy * (2.4 if gy >= 0 else 2.8))
                 layer[:, :, 3] *= sclera_mask
@@ -750,21 +818,24 @@ def main():
         return Image.fromarray(np.clip(np.round(canvas[:, :, :3]), 0, 255).astype(np.uint8), 'RGB')
 
     neutral_im = compose_parts()
-    happy_im = compose_parts({
-        'blush': 0.85,
-        'eye_R_sclera': 0, 'eye_L_sclera': 0,
-        'eye_R_iris': 0, 'eye_L_iris': 0,
-        'eye_R_pupil': 0, 'eye_L_pupil': 0,
-        'eye_R_highlight_main': 0, 'eye_L_highlight_main': 0,
-        'eye_R_highlight_sub': 0, 'eye_L_highlight_sub': 0,
-        'eye_R_lashes_upper': 0, 'eye_L_lashes_upper': 0,
-        'eye_R_lashes_lower': 0, 'eye_L_lashes_lower': 0,
-        'eye_R_crease': 0, 'eye_L_crease': 0,
-        'eye_R_closed': 1, 'eye_L_closed': 1,
-        'mouth_closed': 0,
-        'mouth_cavity': 1, 'mouth_teeth': 1, 'mouth_tongue': 1, 'mouth_lip_open': 1,
-    })
-    starry_im = compose_parts({'eye_R_starry': 1, 'eye_L_starry': 1, 'mouth_closed': 0, 'mouth_pout': 1})
+    # Playful Wink simulation matching WebGLRenderer exact rules:
+    # eye_L closed, eye_L_crease at 0.30 opacity shifted +10px down, blush at 0.80, open smile mouth, headdress bounced!
+    wink_im = compose_parts(
+        override_opacity={
+            'blush_R': 0.82, 'blush_L': 0.82,
+            'eye_L_sclera': 0, 'eye_L_iris': 0, 'eye_L_pupil': 0,
+            'eye_L_highlight_main': 0, 'eye_L_highlight_sub': 0,
+            'eye_L_lashes_upper': 0, 'eye_L_lashes_lower': 0,
+            'eye_L_crease': 0.30, 'eye_L_closed': 1.0,
+            'mouth_closed': 0,
+            'mouth_cavity': 1, 'mouth_teeth': 1, 'mouth_tongue': 1, 'mouth_lip_open': 1,
+        },
+        shifts={
+            'eye_L_crease': (0, 10),
+            'headdress_roses': (3, -3),
+        },
+    )
+    starry_im = compose_parts({'eye_R_starry': 1, 'eye_L_starry': 1, 'blush_R': 0.6, 'blush_L': 0.6, 'mouth_closed': 0, 'mouth_pout': 1})
     gaze_left = compose_parts(gaze=(-1.0, 0.0))
     gaze_right = compose_parts(gaze=(1.0, 0.0))
     gaze_up = compose_parts(gaze=(0.0, 1.0))
@@ -777,18 +848,17 @@ def main():
     sbs.paste(neutral_im, (W, 0))
     sbs.save(os.path.join(INTER_DIR, 'rig_sanity_full.png'))
 
-    # 6-way face & pupil-gaze parallax strip:
-    # Neutral | Gaze Left | Gaze Right | Gaze Up | Happy Open | Starry Pout
-    fbox = (368, 122, 496, 252)
+    # 6-way face & Wink + Pupil-Gaze verification strip
+    fbox = (362, 100, 520, 252)
     fw, fh_box = fbox[2] - fbox[0], fbox[3] - fbox[1]
     scale = 3
     strip = Image.new('RGB', (fw * scale * 6, fh_box * scale), (245, 245, 250))
     draw = ImageDraw.Draw(strip)
-    labels = ['Neutral', 'Gaze Left', 'Gaze Right', 'Gaze Up', 'Happy Open', 'Starry Pout']
-    for i, (lbl, im) in enumerate(zip(labels, [neutral_im, gaze_left, gaze_right, gaze_up, happy_im, starry_im])):
+    labels = ['Neutral', 'Playful Wink', 'Gaze Left', 'Gaze Right', 'Gaze Up', 'Starry Pout']
+    for i, (lbl, im) in enumerate(zip(labels, [neutral_im, wink_im, gaze_left, gaze_right, gaze_up, starry_im])):
         crop = im.crop(fbox).resize((fw * scale, fh_box * scale), Image.Resampling.NEAREST)
         strip.paste(crop, (i * fw * scale, 0))
-        draw.rectangle([i * fw * scale + 6, 6, i * fw * scale + 106, 24], fill=(28, 36, 32))
+        draw.rectangle([i * fw * scale + 6, 6, i * fw * scale + 126, 24], fill=(28, 36, 32))
         draw.text((i * fw * scale + 12, 9), lbl, fill=(245, 250, 245))
     strip.save(os.path.join(INTER_DIR, 'rig_sanity_faces.png'))
     print(f'Successfully extracted {len(rig_parts)} scrubbed parts + rig.json + avatar.png!')
