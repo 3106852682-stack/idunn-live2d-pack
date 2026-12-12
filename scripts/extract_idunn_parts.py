@@ -442,27 +442,39 @@ def main():
         starry[y0:y1, x0:x1, 2] = 210.0 + 45.0 * (1.0 - smoothstep(0.0, 0.6, star_r))
         starry[y0:y1, x0:x1, 3] = star_a
 
-        # (f) Upper lashes (clean single component from master_front)
+        # (f) Upper lashes (100% pure lash arch — ZERO vertical iris-border legs!)
+        # Exclude the entire iris + its dark outer rim (i_dist < 1.25) below the lash curve,
+        # and clip strictly to the natural arched upper-lid band so no iris rim ever freezes on lashes!
         darkness = (0.299 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.114 * f[:, :, 2]) - lum
-        not_iris_interior = ~((i_dist < 0.86) & (ey > cy - 2.2) & (ey < cy + 6.0))
-        line_a = smoothstep(26.0, 82.0, darkness) * (~hair_mask).astype(np.float32) * not_iris_interior.astype(np.float32)
+        dx_u = (ex - cx) / 14.5
+        # Arch curve of upper lash: center at y=184.5, corners dropping to y=189.2
+        lash_arch_y = 184.4 + 4.8 * (dx_u ** 2)
+        not_iris_rim = ~((i_dist < 1.28) & (ey > lash_arch_y + 1.4))
+        ul_band = (
+            smoothstep(lash_arch_y - 3.0, lash_arch_y - 1.4, ey)
+            * (1.0 - smoothstep(lash_arch_y + 1.4, lash_arch_y + 2.8, ey))
+            * (1.0 - smoothstep(13.5, 16.5, np.abs(ex - cx)))
+        )
+        line_a = smoothstep(30.0, 84.0, darkness) * (~hair_mask).astype(np.float32) * not_iris_rim.astype(np.float32)
 
         lashes_u = empty_layer()
-        ul_band = smoothstep(181.0, 182.5, ey) * (1.0 - smoothstep(190.0, 193.0, ey))
         lashes_u[y0:y1, x0:x1, :3] = s[:, :, :3]
         lashes_u[y0:y1, x0:x1, 3] = line_a * ul_band * 255.0
+        # Smooth continuous dark-brown lash core so upper lash is razor-clean with zero gaps
+        if is_left:
+            draw_smooth_arc(lashes_u, [(444.0, 188.6), (457.0, 182.2), (470.6, 188.2)], 2.35, (68, 44, 38, 240))
+            draw_smooth_arc(lashes_u, [(466.5, 186.8), (470.2, 187.8), (472.4, 186.6)], 1.25, (68, 44, 38, 225))
+        else:
+            draw_smooth_arc(lashes_u, [(393.4, 188.2), (407.0, 182.2), (420.0, 188.6)], 2.35, (68, 44, 38, 240))
+            draw_smooth_arc(lashes_u, [(391.6, 186.6), (393.8, 187.8), (397.5, 186.8)], 1.25, (68, 44, 38, 225))
         lashes_u = keep_top_components(lashes_u, 1)
 
-        # (g) Lower lashes (clean unbroken delicate lower lash curve)
+        # (g) Lower lashes (100% pure delicate lower lash curve — ZERO upward iris-rim ticks!)
         lashes_l = empty_layer()
-        ll_band = smoothstep(193.8, 195.2, ey) * (1.0 - smoothstep(199.2, 201.0, ey))
-        ll_x = 1.0 - smoothstep(10.5, 14.5, np.abs(ex - cx))
-        lashes_l[y0:y1, x0:x1, :3] = s[:, :, :3]
-        lashes_l[y0:y1, x0:x1, 3] = line_a * ll_band * ll_x * 255.0
         if is_left:
-            draw_smooth_arc(lashes_l, [(446.5, 196.2), (457.0, 197.8), (467.5, 195.5)], 0.95, (78, 56, 52, 160))
+            draw_smooth_arc(lashes_l, [(446.5, 196.2), (457.0, 198.0), (467.5, 195.6)], 1.15, (86, 62, 56, 185))
         else:
-            draw_smooth_arc(lashes_l, [(396.5, 195.5), (407.0, 197.8), (417.5, 196.2)], 0.95, (78, 56, 52, 160))
+            draw_smooth_arc(lashes_l, [(396.5, 195.6), (407.0, 198.0), (417.5, 196.2)], 1.15, (86, 62, 56, 185))
         lashes_l = keep_top_components(lashes_l, 1)
 
         # (h) Delicate Eyelid Crease positioned higher (y=177.2) and softer warm skin-shadow tone
@@ -752,7 +764,7 @@ def main():
     rig = {
         'schema': 2,
         'modelName': '伊登 Idunn · Commercial NB3 Live2D (50 Parts · Layered Pupils)',
-        'version': '1.2.0-nb3-studio-polished',
+        'version': '1.2.1-nb3-clean-lashes',
         'canvasWidth': W,
         'canvasHeight': H,
         'headPivot': [432.0, 244.0],
